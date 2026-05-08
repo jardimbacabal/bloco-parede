@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Controle de Instalação</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+font-family:Arial, Helvetica, sans-serif;
+background:#0f172a;
+color:white;
+display:flex;
+flex-direction:column;
+height:100vh;
+overflow:hidden;
+}
+
+header{
+background:#020617;
+padding:15px;
+text-align:center;
+font-size:22px;
+font-weight:bold;
+border-bottom:2px solid #1e293b;
+}
+
+#toolbar{
+background:#1e293b;
+padding:10px;
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+justify-content:center;
+align-items:center;
+border-bottom:2px solid #334155;
+}
+
+select,
+button{
+padding:10px 15px;
+border:none;
+border-radius:8px;
+font-size:14px;
+}
+
+select{
+background:#334155;
+color:white;
+font-weight:bold;
+}
+
+button{
+background:#2563eb;
+color:white;
+font-weight:bold;
+cursor:pointer;
+transition:0.2s;
+}
+
+button:hover{
+background:#3b82f6;
+transform:scale(1.03);
+}
+
+#canvasContainer{
+flex:1;
+position:relative;
+overflow:hidden;
+background:#111827;
+}
+
+canvas{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+}
+
+#previewCanvas{
+pointer-events:none;
+z-index:5;
+}
+
+#drawCanvas{
+z-index:2;
+}
+
+#dataCanvas{
+z-index:4;
+pointer-events:none;
+}
+
+#miniLegenda{
+display:flex;
+gap:15px;
+font-size:13px;
+font-weight:bold;
+}
+
+.bolinha{
+width:14px;
+height:14px;
+border-radius:50%;
+display:inline-block;
+background:#00ff00;
+margin-right:5px;
+}
+
+#mapaModal{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.75);
+display:none;
+justify-content:center;
+align-items:center;
+z-index:9999;
+backdrop-filter:blur(4px);
+}
+
+#mapaBox{
+width:90%;
+height:90%;
+background:#0f172a;
+border-radius:16px;
+overflow:hidden;
+display:flex;
+flex-direction:column;
+border:2px solid #334155;
+box-shadow:0 0 30px rgba(0,0,0,0.5);
+}
+
+#topoMapa{
+background:#1e293b;
+padding:12px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+#topoMapa h2{
+font-size:20px;
+}
+
+#topoMapa button{
+background:red;
+padding:8px 14px;
+border:none;
+border-radius:8px;
+color:white;
+font-weight:bold;
+cursor:pointer;
+}
+
+#imgMapa{
+flex:1;
+width:100%;
+height:100%;
+object-fit:contain;
+background:#111827;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+🏗 Controle de Instalação
+</header>
+
+<div id="toolbar">
+
+<select id="etapa"></select>
+
+<select id="bloco"></select>
+
+<select id="responsavelBloco">
+
+<option value="Clemilsson">
+Responsável: Clemilsson
+</option>
+
+<option value="Luís Carlos">
+Responsável: Luís Carlos
+</option>
+
+</select>
+
+<button onclick="abrirMapa()">
+🗺 Mapa
+</button>
+
+<button onclick="undoLast()">↩ Desfazer</button>
+
+<button onclick="downloadImage()">📸 Baixar Planta</button>
+
+<button onclick="gerarRelatorio()">📋 Gerar Relatório</button>
+
+<button onclick="clearCanvas()">🗑 Limpar</button>
+
+<div id="miniLegenda">
+
+<div>
+<span class="bolinha"></span>
+Parede Instalada
+</div>
+
+</div>
+
+</div>
+
+<div id="canvasContainer">
+
+<canvas id="bgCanvas"></canvas>
+
+<canvas id="drawCanvas"></canvas>
+
+<canvas id="dataCanvas"></canvas>
+
+<canvas id="previewCanvas"></canvas>
+
+</div>
+
+<div id="mapaModal">
+
+<div id="mapaBox">
+
+<div id="topoMapa">
+
+<h2>Mapa dos Blocos</h2>
+
+<button onclick="fecharMapa()">
+✖
+</button>
+
+</div>
+
+<img src="mapa-blocos.png" id="imgMapa">
+
+</div>
+
+</div>
+
+<script type="module">
+
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+    apiKey: "AIzaSyCNf8ezDdggoq_A5ZGCZyfRjxyNCuwQMDU",
+    authDomain: "bloco-e0f71.firebaseapp.com",
+    projectId: "bloco-e0f71",
+    storageBucket: "bloco-e0f71.firebasestorage.app",
+    messagingSenderId: "247032911784",
+    appId: "1:247032911784:web:9958a0b87c7451cdc96f9d",
+    measurementId: "G-W81ZFZTKJ6"
+};
+
+  // Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+
+const bgCanvas = document.getElementById('bgCanvas');
+const drawCanvas = document.getElementById('drawCanvas');
+const dataCanvas = document.getElementById('dataCanvas');
+const previewCanvas = document.getElementById('previewCanvas');
+
+const bgCtx = bgCanvas.getContext('2d');
+const drawCtx = drawCanvas.getContext('2d');
+const dataCtx = dataCanvas.getContext('2d');
+const previewCtx = previewCanvas.getContext('2d');
+
+const etapaSelect = document.getElementById('etapa');
+const blocoSelect = document.getElementById('bloco');
+const responsavelBloco = document.getElementById('responsavelBloco');
+
+let drawing = false;
+
+let startX = 0;
+let startY = 0;
+
+let historico =
+JSON.parse(localStorage.getItem('controleInstalacao')) || {};
+
+let responsaveis =
+JSON.parse(localStorage.getItem('responsaveisBlocos')) || {};
+
+const etapas = {
+
+1:[1,2,3,4,5,6,7,8,9,10],
+
+2:[11,12,13,14,15,16,17,18,19,20],
+
+3:[21,22,23,24,25,26,27,28,29,30,31]
+
+};
+
+function carregarEtapas(){
+
+etapaSelect.innerHTML='';
+
+for(let e in etapas){
+
+let opt=document.createElement('option');
+
+opt.value=e;
+
+opt.textContent=`Etapa ${e}`;
+
+etapaSelect.appendChild(opt);
+
+}
+
+}
+
+carregarEtapas();
+
+function carregarBlocos(){
+
+blocoSelect.innerHTML='';
+
+let lista = etapas[etapaSelect.value];
+
+lista.forEach(b=>{
+
+let opt=document.createElement('option');
+
+opt.value=b;
+
+opt.textContent=`Bloco ${b}`;
+
+blocoSelect.appendChild(opt);
+
+});
+
+}
+
+carregarBlocos();
+
+function chaveAtual(){
+
+return `E${etapaSelect.value}-B${blocoSelect.value}`;
+
+}
+
+function salvarResponsavel(){
+
+responsaveis[chaveAtual()] =
+responsavelBloco.value;
+
+localStorage.setItem(
+'responsaveisBlocos',
+JSON.stringify(responsaveis)
+);
+
+}
+
+function carregarResponsavel(){
+
+if(responsaveis[chaveAtual()]){
+
+responsavelBloco.value =
+responsaveis[chaveAtual()];
+
+}else{
+
+responsavelBloco.value =
+'Clemilsson';
+
+}
+
+}
+
+function getLista(){
+
+if(!historico[chaveAtual()]){
+
+historico[chaveAtual()] = [];
+
+}
+
+return historico[chaveAtual()];
+
+}
+
+function salvar(){
+
+localStorage.setItem(
+'controleInstalacao',
+JSON.stringify(historico)
+);
+
+}
+
+function resizeCanvas(){
+
+let rect=document
+.getElementById('canvasContainer')
+.getBoundingClientRect();
+
+[
+bgCanvas,
+drawCanvas,
+dataCanvas,
+previewCanvas
+].forEach(c=>{
+
+c.width=rect.width;
+c.height=rect.height;
+
+});
+
+loadImage();
+
+redraw();
+
+}
+
+window.addEventListener(
+'resize',
+resizeCanvas
+);
+
+function loadImage(){
+
+let img=new Image();
+
+img.src='planta.png';
+
+img.onload=()=>{
+
+bgCtx.clearRect(
+0,
+0,
+bgCanvas.width,
+bgCanvas.height
+);
+
+bgCtx.drawImage(
+img,
+0,
+0,
+bgCanvas.width,
+bgCanvas.height
+);
+
+}
+
+}
+
+resizeCanvas();
+
+function getPos(e){
+
+let r=drawCanvas.getBoundingClientRect();
+
+if(e.touches){
+
+return{
+x:e.touches[0].clientX-r.left,
+y:e.touches[0].clientY-r.top
+};
+
+}
+
+return{
+x:e.clientX-r.left,
+y:e.clientY-r.top
+};
+
+}
+
+function redraw(){
+
+drawCtx.clearRect(
+0,
+0,
+drawCanvas.width,
+drawCanvas.height
+);
+
+dataCtx.clearRect(
+0,
+0,
+dataCanvas.width,
+dataCanvas.height
+);
+
+let areasOcupadas = [];
+
+getLista().forEach((l)=>{
+
+let corLinha =
+l.responsavel === 'Luís Carlos'
+? '#38bdf8'
+: '#00ff00';
+
+drawCtx.beginPath();
+
+drawCtx.moveTo(l.x1,l.y1);
+
+drawCtx.lineTo(l.x2,l.y2);
+
+drawCtx.strokeStyle = corLinha;
+
+drawCtx.lineWidth = 5;
+
+drawCtx.stroke();
+
+});
+
+getLista().forEach((l)=>{
+
+let mx = (l.x1+l.x2)/2;
+let my = (l.y1+l.y2)/2;
+
+let px = l.x2;
+let py = l.y2;
+
+const posicoes = [
+
+{x:20,y:-20},
+{x:20,y:20},
+{x:-20,y:-20},
+{x:-20,y:20},
+
+{x:35,y:0},
+{x:-35,y:0},
+
+{x:0,y:-35},
+{x:0,y:35},
+
+{x:50,y:-15},
+{x:-50,y:15},
+
+{x:15,y:-50},
+{x:-15,y:50}
+
+];
+
+let larguraBox = 110;
+let alturaBox = 45;
+
+let tx = mx;
+let ty = my;
+
+let encontrou = false;
+
+for(let tentativa of posicoes){
+
+let testX = mx + tentativa.x;
+let testY = my + tentativa.y;
+
+let colidiu = false;
+
+for(let area of areasOcupadas){
+
+let bateX =
+testX < area.x + area.w &&
+testX + larguraBox > area.x;
+
+let bateY =
+testY < area.y + area.h &&
+testY + alturaBox > area.y;
+
+if(bateX && bateY){
+
+colidiu = true;
+break;
+
+}
+
+}
+
+if(!colidiu){
+
+tx = testX;
+ty = testY;
+
+encontrou = true;
+break;
+
+}
+
+}
+
+if(!encontrou){
+
+tx = mx + 20;
+ty = my + 20;
+
+}
+
+const margem = 10;
+
+if(tx < margem){
+
+tx = margem;
+
+}
+
+if(ty < margem){
+
+ty = margem;
+
+}
+
+if(tx + larguraBox > dataCanvas.width - margem){
+
+tx = dataCanvas.width - larguraBox - margem;
+
+}
+
+if(ty + alturaBox > dataCanvas.height - margem){
+
+ty = dataCanvas.height - alturaBox - margem;
+
+}
+
+areasOcupadas.push({
+
+x:tx,
+y:ty,
+w:larguraBox,
+h:alturaBox
+
+});
+
+dataCtx.beginPath();
+
+dataCtx.moveTo(px,py);
+
+dataCtx.lineTo(tx,ty);
+
+dataCtx.strokeStyle='rgba(255,255,255,0.35)';
+
+dataCtx.lineWidth=0.8;
+
+dataCtx.stroke();
+
+dataCtx.font='bold 11px Arial';
+
+const dataTexto = l.data;
+
+const dataWidth =
+dataCtx.measureText(dataTexto).width;
+
+dataCtx.fillStyle='rgba(0,0,0,0.55)';
+
+dataCtx.fillRect(
+tx-4,
+ty,
+dataWidth + 8,
+16
+);
+
+dataCtx.fillStyle='#facc15';
+
+dataCtx.fillText(
+dataTexto,
+tx,
+ty+12
+);
+
+const slumpTexto = `Slump: ${l.slump}`;
+
+const slumpWidth =
+dataCtx.measureText(slumpTexto).width;
+
+dataCtx.fillStyle='rgba(0,0,0,0.55)';
+
+dataCtx.fillRect(
+tx-4,
+ty+18,
+slumpWidth + 8,
+16
+);
+
+dataCtx.fillStyle='#ffffff';
+
+dataCtx.fillText(
+slumpTexto,
+tx,
+ty+30
+);
+
+});
+
+}
+
+function startDraw(e){
+
+e.preventDefault();
+
+let p=getPos(e);
+
+drawing=true;
+
+startX=p.x;
+startY=p.y;
+
+}
+
+function moveDraw(e){
+
+if(!drawing)return;
+
+e.preventDefault();
+
+let p=getPos(e);
+
+let corPreview =
+responsavelBloco.value === 'Luís Carlos'
+? '#38bdf8'
+: '#00ff00';
+
+previewCtx.clearRect(
+0,
+0,
+previewCanvas.width,
+previewCanvas.height
+);
+
+previewCtx.beginPath();
+
+previewCtx.moveTo(startX,startY);
+
+previewCtx.lineTo(p.x,p.y);
+
+previewCtx.strokeStyle=corPreview;
+
+previewCtx.lineWidth=5;
+
+previewCtx.setLineDash([8,8]);
+
+previewCtx.stroke();
+
+}
+
+function endDraw(e){
+
+if(!drawing)return;
+
+drawing=false;
+
+let p=getPos(e);
+
+previewCtx.clearRect(
+0,
+0,
+previewCanvas.width,
+previewCanvas.height
+);
+
+if(
+Math.hypot(
+p.x-startX,
+p.y-startY
+)<5
+){
+return;
+}
+
+let nomeParede = prompt(
+'Digite o nome da parede:',
+''
+);
+
+if(nomeParede===null)return;
+
+let dataInstalacao = prompt(
+'Digite a data da instalação:',
+new Date().toLocaleDateString()
+);
+
+if(dataInstalacao===null)return;
+
+let slump = prompt(
+'Digite o valor do slump:',
+''
+);
+
+if(slump===null)return;
+
+getLista().push({
+
+x1:startX,
+y1:startY,
+
+x2:p.x,
+y2:p.y,
+
+nome:nomeParede,
+
+data:dataInstalacao,
+
+slump:slump,
+
+responsavel:
+responsavelBloco.value
+
+});
+
+salvar();
+
+redraw();
+
+}
+
+function undoLast(){
+
+getLista().pop();
+
+salvar();
+
+redraw();
+
+}
+
+function clearCanvas(){
+
+if(confirm('Deseja limpar este bloco?')){
+
+historico[chaveAtual()] = [];
+
+salvar();
+
+redraw();
+
+}
+
+}
+
+function downloadImage(){
+
+let temp=document.createElement('canvas');
+
+temp.width=bgCanvas.width;
+
+temp.height=bgCanvas.height;
+
+let t=temp.getContext('2d');
+
+t.drawImage(bgCanvas,0,0);
+
+t.drawImage(drawCanvas,0,0);
+
+t.drawImage(dataCanvas,0,0);
+
+let a=document.createElement('a');
+
+a.href=temp.toDataURL();
+
+a.download=chaveAtual()+'.png';
+
+a.click();
+
+}
+
+function gerarRelatorio(){
+
+let tipo = prompt(
+
+`Qual relatório deseja gerar?
+
+1 = Relatório Geral
+2 = Relatório do Dia`,
+
+'1'
+
+);
+
+if(tipo===null)return;
+
+let hoje = new Date().toLocaleDateString();
+
+let texto = `
+📋 RELATÓRIO DE INSTALAÇÃO
+
+🏗 Obra: Jardim Bacabal
+👷 Engenheiro Civil: Felipe Rodrigues
+📅 Data do Relatório: ${hoje}
+🏢 ${chaveAtual()}
+👤 Responsável: ${responsavelBloco.value}
+
+=================================
+
+`;
+
+let total = 0;
+
+if(tipo === '2'){
+
+texto += `RELATÓRIO DO DIA\n\n`;
+
+getLista().forEach(l=>{
+
+if(l.data === hoje){
+
+texto += `
+• Parede: ${l.nome}
+• Slump: ${l.slump}
+
+`;
+
+total++;
+
+}
+
+});
+
+}else{
+
+texto += `RELATÓRIO GERAL\n\n`;
+
+getLista().forEach(l=>{
+
+texto += `
+• Parede: ${l.nome}
+• Data Instalação: ${l.data}
+• Slump: ${l.slump}
+
+`;
+
+total++;
+
+});
+
+}
+
+texto += `
+=================================
+
+Total de paredes: ${total}
+
+`;
+
+navigator.clipboard.writeText(texto);
+
+alert('Relatório copiado!');
+
+}
+
+function abrirMapa(){
+
+document.getElementById('mapaModal')
+.style.display='flex';
+
+}
+
+function fecharMapa(){
+
+document.getElementById('mapaModal')
+.style.display='none';
+
+}
+
+etapaSelect.addEventListener(
+'change',
+()=>{
+
+carregarBlocos();
+
+carregarResponsavel();
+
+redraw();
+
+}
+);
+
+blocoSelect.addEventListener(
+'change',
+()=>{
+
+carregarResponsavel();
+
+redraw();
+
+}
+);
+
+responsavelBloco.addEventListener(
+'change',
+salvarResponsavel
+);
+
+drawCanvas.addEventListener(
+'mousedown',
+startDraw
+);
+
+drawCanvas.addEventListener(
+'mousemove',
+moveDraw
+);
+
+drawCanvas.addEventListener(
+'mouseup',
+endDraw
+);
+
+drawCanvas.addEventListener(
+'touchstart',
+startDraw
+);
+
+drawCanvas.addEventListener(
+'touchmove',
+moveDraw
+);
+
+drawCanvas.addEventListener(
+'touchend',
+endDraw
+);
+
+carregarResponsavel();
+
+</script>
+
+</body>
+</html>
